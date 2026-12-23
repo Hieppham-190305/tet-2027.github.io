@@ -1,4 +1,4 @@
-import { introLength, openLights } from "./lights.js?v=hill";
+import { introLength, openLights } from "./lights.js?v=gentle";
 
 const canvas = document.querySelector("#fireworks");
 const context = canvas.getContext("2d");

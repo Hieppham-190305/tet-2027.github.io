@@ -633,13 +633,10 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
   // Centre the whole silhouette on phones, including the longer left hem.
   const girl = phone ? span / 2 + (953 - (755 + 1117) / 2) * girlSize
     : span * (churchOnly ? .535 : .59);
-  // A rounded crown under the shoes. The longer left slope rolls out into
-  // the garden, while the right shoulder falls away below the mai.
+  // A shallow rise with a level crown and a smooth taper at both edges.
   function groundAt(x) {
-    const t = (x - girl) / (x < girl ? girl : span - girl);
-    const slope = t < 0 ? 2.95 : 3.9;
-    return 45 + 108 * Math.exp(-slope * t * t)
-      + 4 * Math.sin(12 * t) * Math.sin(5 * t);
+    const t = Math.min(1, Math.abs(x - girl) / (x < girl ? girl : span - girl));
+    return 70 + 50 * (1 - t * t) ** (x < girl ? 1.85 : 2.15);
   }
   const lift = groundAt(girl) - 96;
   const branchWidth = 1521 - 1119;
