@@ -1,4 +1,4 @@
-import { introLength, openLights } from "./lights.js?v=gold-path";
+import { introLength, openLights } from "./lights.js?v=even-path";
 
 const canvas = document.querySelector("#fireworks");
 const context = canvas.getContext("2d");
