@@ -303,7 +303,7 @@ a { color: inherit; }
   #controls button { width: 36px; height: 36px; }
   #music { top: 0; left: max(env(safe-area-inset-left), 6px); }
   #sound { height: 32px; padding: 0 9px; }
-  .sound-label { position: absolute; clip-path: inset(50%); }
+  #sound[aria-pressed="true"] .sound-label { position: absolute; clip-path: inset(50%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

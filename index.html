@@ -9,8 +9,8 @@
     <link rel="preload" href="./assets/lights.bin" as="fetch" crossorigin>
     <link rel="preload" href="./assets/GreatVibes.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="preload" href="./assets/DancingScript.ttf" as="font" type="font/ttf" crossorigin>
-    <link rel="stylesheet" href="./style.css?v=piano">
-    <script type="module" src="./fireworks.js?v=piano-loop"></script>
+    <link rel="stylesheet" href="./style.css?v=direct">
+    <script type="module" src="./fireworks.js?v=direct"></script>
   </head>
   <body>
     <main id="scene" aria-label="Đêm giao thừa Tết 2027">
@@ -35,7 +35,7 @@
         <p id="wish">Mình chúc bạn và gia đình một năm bình an. Mong những điều bạn ấp ủ cũng nở hoa như cành mai đêm nay.</p>
         <button id="launch" type="button">Xem lại pháo hoa</button>
       </section>
-      <audio id="piano" loop preload="auto" src="./assets/happy-new-year-piano.mp3?v=chorus2"></audio>
+      <audio id="piano" autoplay loop playsinline preload="auto" src="./assets/happy-new-year-piano.mp3?v=chorus2"></audio>
       <div id="music" hidden>
         <button id="sound" type="button" title="Happy New Year · Piano" aria-pressed="true">
           <svg class="note" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">

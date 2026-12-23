@@ -485,8 +485,8 @@ function drawPanorama({ glow, width: w, sky: h }) {
 
 const bursts = choreograph();
 let lights;
-let phase;
-let phaseTime;
+let phase = entryPhase();
+let phaseTime = 0;
 let elapsed;
 let playing = true;
 let frame;
@@ -524,7 +524,7 @@ function advanceClock(delta) {
       stalledFor += delta;
       if (stalledFor < 3) return;
       ++musicAttempt;
-      musicMode = "error";
+      musicMode = piano.paused && !piano.error ? "blocked" : "error";
       piano.pause();
       updateSoundButton();
     }
@@ -554,48 +554,60 @@ function syncPiano(seek = false) {
     piano.pause();
     return;
   }
-  piano.play().catch(error => {
+  piano.play()?.catch(error => {
     if (attempt !== musicAttempt) return;
-    musicMode = error.name === "NotAllowedError" ? "blocked" : "error";
+    musicMode = error.name === "NotAllowedError" || error.name === "AbortError" ? "blocked" : "error";
     updateSoundButton();
   });
 }
 
 function enablePiano() {
-  // On a direct visit, let the first tap start the opening volley with its music.
-  if (musicMode === "blocked" && phase === "fireworks" && location.hash === "#phao-hoa") {
-    phaseTime = 0;
-    paint();
-  }
   musicMode = "on";
   syncPiano(true);
 }
 
+function tryPiano() {
+  if (playing && !document.hidden && (musicMode === "blocked" ||
+      (musicMode === "on" && piano.paused))) enablePiano();
+}
+
 function setupPiano() {
+  if (document.hidden) piano.pause();
   document.querySelector("#music").hidden = false;
   sound.addEventListener("click", () => {
     if (musicMode !== "on") return enablePiano();
     musicMode = "muted";
     syncPiano();
   });
-  // Play directly in the first gesture on browsers that require it. The
-  // animation runs on its own clock until the visitor interacts.
-  scene.addEventListener("click", event => {
-    if (musicMode === "blocked" && playing && !sound.contains(event.target)) enablePiano();
-  });
-  scene.addEventListener("touchend", event => {
-    if (musicMode === "blocked" && playing && !event.target.closest("button, a")) enablePiano();
-  }, { passive: true });
-  document.addEventListener("keydown", event => {
-    if (musicMode !== "blocked" || !playing || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.target.closest("button, a") || event.key === "Escape" || event.key === "Tab") return;
-    enablePiano();
-  });
+  // Mouse activation starts on press, touch and pen on release. Keep play()
+  // in the event handler, including while fonts and particle data are loading.
+  function firstInteraction(event) {
+    if (event.target.closest?.("button, a") || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Escape" || event.key === "Tab" || event.button > 0) return;
+    if (event.type === "pointerdown" && event.pointerType !== "mouse") return;
+    tryPiano();
+  }
+  for (const type of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) {
+    document.addEventListener(type, firstInteraction, { capture: true, passive: true });
+  }
+  window.addEventListener("focus", tryPiano);
+  window.addEventListener("pageshow", tryPiano);
   // Some mobile browsers defer the first load until the play gesture.
   piano.addEventListener("loadedmetadata", () => {
     if (musicMode === "on") piano.currentTime = musicPosition();
   });
-  piano.addEventListener("playing", () => sound.classList.add("audible"));
+  piano.addEventListener("playing", () => {
+    if (musicMode === "muted" || !playing || document.hidden) {
+      piano.pause();
+      return;
+    }
+    if (musicMode === "blocked") {
+      musicMode = "on";
+      piano.currentTime = musicPosition();
+      updateSoundButton();
+    }
+    sound.classList.add("audible");
+  });
   for (const event of ["pause", "waiting", "ended", "error"]) {
     piano.addEventListener(event, () => sound.classList.remove("audible"));
   }
@@ -816,6 +828,12 @@ function tick(now) {
 function schedule(restartMusic = false) {
   cancelAnimationFrame(frame);
   scene.classList.toggle("paused", !playing || document.hidden);
+  // Replaying, resuming and returning to the tab are also chances to start
+  // the soundtrack. An intentional mute is independent of autoplay permission.
+  if (playing && !document.hidden && musicMode === "blocked") {
+    musicMode = "on";
+    restartMusic = true;
+  }
   syncPiano(restartMusic);
   if (!playing || document.hidden) return;
   lastFrame = performance.now();
@@ -830,30 +848,34 @@ function setPlaying(value, restartMusic = false) {
   schedule(restartMusic);
 }
 
-function begin(next = reducedMotion.matches ? "countdown" : "intro") {
+function begin(next = reducedMotion.matches ? "countdown" : "intro", restartMusic = true) {
   elapsed = next === "intro" ? 0 : introLength;
   setPhase(next);
+  setPlaying(true, restartMusic);
   paint();
-  setPlaying(true, true);
 }
 
-function openChapter() {
-  if (location.hash === "#phao-hoa") begin("fireworks");
-  else if (location.hash === "#loi-chuc") begin(reducedMotion.matches ? "finished" : "salute");
-  else begin();
+function entryPhase() {
+  if (location.hash === "#phao-hoa") return "fireworks";
+  if (location.hash === "#loi-chuc") return reducedMotion.matches ? "finished" : "salute";
+  return reducedMotion.matches ? "countdown" : "intro";
 }
 
 async function start() {
   try {
+    setupPiano();
     lights = await openLights(document.querySelector("#lights"), document.querySelector("#bloom"));
     resize();
-    setupPiano();
-    openChapter();
+    // If native autoplay or an early tap has already started the intro, join
+    // the audio clock without cutting off the first notes and replaying them.
+    piano.autoplay = false;
+    const next = entryPhase();
+    begin(next, piano.paused || next !== "intro" || next !== phase);
     new ResizeObserver(() => {
       resize();
       paint();
     }).observe(canvas);
-    window.addEventListener("hashchange", openChapter);
+    window.addEventListener("hashchange", () => begin(entryPhase()));
     launch.addEventListener("click", () => begin("fireworks"));
     restart.addEventListener("click", () => begin());
     playback.addEventListener("click", () => setPlaying(!playing));
@@ -865,6 +887,9 @@ async function start() {
       setPlaying(true, skipIntro);
     });
   } catch (error) {
+    piano.autoplay = false;
+    piano.pause();
+    playing = false;
     document.querySelector("#error").hidden = false;
     console.error(error);
   }
