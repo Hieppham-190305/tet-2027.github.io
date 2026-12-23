@@ -24,9 +24,19 @@ function pointCloud(buffer) {
     const detail = data.getUint8(i + 7);
     const group = detail >> 5;
     const size = (detail & 31) / 12;
-    const red = data.getUint8(i + 4);
-    const green = data.getUint8(i + 5);
-    const blue = data.getUint8(i + 6);
+    let red = data.getUint8(i + 4);
+    let green = data.getUint8(i + 5);
+    let blue = data.getUint8(i + 6);
+
+    // The source path also picked up red flowers and green leaves. Keep
+    // the sparkle intensity but give the paving its own warm gold palette.
+    if (group === TERRACE) {
+      const light = Math.max(red, green, blue);
+      const highlight = ease((light - 155) / 100);
+      red = light;
+      green = light * (.58 + .14 * highlight);
+      blue = light * (.19 + .19 * highlight);
+    }
 
     // Lights come in waves. The girl forms from her shoes to her headband,
     // while the branch grows from the bottom right towards the sky.
@@ -632,6 +642,11 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
 
   // Coordinates are measured from the left and up from the ground.
   function place(point, x, elevation, size, shade = 1, treeX) {
+    // Clip the garden and the shrubs embedded in the building layers at
+    // the same path edge, regardless of the scale of each building.
+    if (point.group === HOUSE || point.group === CHURCH || point.group === GARDEN) {
+      shade *= ease((elevation - 100) / 14);
+    }
     if (shade <= .01 || x < -16 || x > span + 16) return;
     point.tx = x * scale;
     point.ty = bottom - elevation * scale;
@@ -748,7 +763,7 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
   function plant(p, x, elevation, size, shade, treeX) {
     const hem = 117 + 91 * ease((313 - elevation) / 183);
     const edge = x < girl ? girl - hem * girlSize - x : x - girl - 148 * girlSize;
-    const opacity = shade * ease(edge / 34) * ease((elevation - 72) / 42);
+    const opacity = shade * ease(edge / 34);
     if (opacity > .01) place({ ...p }, x, elevation, size, opacity, treeX);
   }
 
