@@ -43,6 +43,12 @@ function pointCloud(buffer) {
       blue = light * (.19 + .19 * highlight);
     }
 
+    addLight(group, x, y, size, red, green, blue);
+  }
+  addMaiSprigs(addLight);
+  return points;
+
+  function addLight(group, x, y, size, red, green, blue) {
     // Lights come in waves. The girl forms from her shoes to her headband,
     // while the branch grows from the bottom right towards the sky.
     const rise = (1024 - y) / 630;
@@ -67,7 +73,70 @@ function pointCloud(buffer) {
       speed: .9 + Math.random() * 1.4,
     });
   }
-  return points;
+}
+
+// Grow extra sprigs in the same drawing coordinates as the original branch.
+// Each dot shares the branch's arrival wave, wind and glow.
+function addMaiSprigs(addLight) {
+  function twig(x, y, cx, cy, endX, endY) {
+    const steps = Math.ceil((Math.hypot(cx - x, cy - y) + Math.hypot(endX - cx, endY - cy)) / 4);
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, u = 1 - t;
+      const px = u * u * x + 2 * u * t * cx + t * t * endX;
+      const py = u * u * y + 2 * u * t * cy + t * t * endY;
+      addLight(MAI, px, py, 1.9 - .48 * t, 235, 123 + 54 * t, 23);
+    }
+  }
+
+  // Elliptical clusters of lights, with a brighter rim and a warm centre.
+  function petal(x, y, angle, length, width) {
+    const count = Math.round(length * width / 5);
+    const c = Math.cos(angle), s = Math.sin(angle);
+    for (let i = 0; i < count; i++) {
+      const r = Math.sqrt((i + .5) / count);
+      const a = i * 2.39996;
+      const u = length * r * Math.cos(a);
+      const v = width * r * Math.sin(a);
+      addLight(MAI, x + u * c - v * s, y + u * s + v * c, 1.85 + .45 * r,
+        255, 161 + 61 * r, 22 + 36 * r);
+    }
+  }
+
+  function flower(x, y, size, angle) {
+    for (let i = 0; i < 5; i++) {
+      const a = angle + i * TAU / 5;
+      petal(x + size * .59 * Math.cos(a), y + size * .54 * Math.sin(a),
+        a, size * .43, size * .31);
+    }
+    petal(x, y, angle, size * .2, size * .2);
+  }
+
+  function bud(x, y, tx, ty, size) {
+    twig(x, y, tx, y, tx, ty);
+    petal(tx, ty, Math.atan2(ty - y, tx - x), size, size * .65);
+  }
+
+  twig(1322, 583, 1300, 503, 1248, 482);
+  twig(1248, 482, 1212, 449, 1180, 454);
+  bud(1180, 454, 1164, 444, 10);
+  bud(1201, 455, 1198, 429, 12);
+  bud(1241, 474, 1200, 493, 11);
+  bud(1285, 511, 1257, 527, 9);
+  bud(1296, 526, 1307, 493, 13);
+  flower(1248, 482, 39, -.51);
+
+  twig(1282, 610, 1259, 663, 1210, 681);
+  twig(1210, 681, 1170, 672, 1143, 691);
+  bud(1143, 691, 1131, 685, 9);
+  bud(1170, 681, 1157, 657, 11);
+  bud(1253, 652, 1257, 700, 12);
+  flower(1210, 681, 32, .28);
+
+  twig(1530, 921, 1476, 968, 1383, 957);
+  bud(1383, 957, 1364, 948, 9);
+  bud(1429, 957, 1403, 966, 8);
+  bud(1493, 944, 1497, 965, 10);
+  flower(1453, 953, 21, -.18);
 }
 
 // Sample the same passing gust everywhere, with a delay for distance and
