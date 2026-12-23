@@ -1,4 +1,4 @@
-import { introLength, openLights } from "./lights.js?v=mai-buds";
+import { introLength, openLights } from "./lights.js?v=mai-slope";
 
 const canvas = document.querySelector("#fireworks");
 const context = canvas.getContext("2d");

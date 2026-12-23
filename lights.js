@@ -683,11 +683,6 @@ function gardenDetails(points) {
   return { tree, hedge, path };
 }
 
-// Lift the lower sprigs clear of the paving, leaving the top bud in place.
-function maiElevation(y, size) {
-  return 84 + (941 - y) * size + 48 * ease((y - 382) / (941 - 382));
-}
-
 function positionScene(points, garden, width, height, { portrait, churchOnly, tablet, phone }) {
   // Use the viewport's full width as the stage. Height limits the subjects,
   // never the distance between the left roof and the rightmost mai branch.
@@ -719,7 +714,18 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
     : churchOnly ? span * .255 : Math.max(houseEnd + 115, span * .357);
   // Keep buildings upright. Let the slope hide the bottom of the walls.
   const foundation = groundAt(church);
-  const churchHeight = phone ? (maiElevation(382, maiSize) - foundation) / (770 - 533) : churchSize;
+  const maiTop = 84 + (941 - 382) * maiSize;
+  // Follow the three tiers of low buds in the drawing. Ease their tips
+  // towards the slope without moving the upper blooms or their falling petals.
+  function maiElevation(x, y) {
+    const rim = 925 + 16 * ease((x - 1185) / 42) + 32 * ease((x - 1320) / 78);
+    const gap = 12 + 5 * ease((1400 - x) / 255);
+    const ground = groundAt(span + (x - 1521) * maiSize);
+    const original = maiTop - (y - 382) * maiSize + 48 * ease((y - 382) / (941 - 382));
+    const lowered = ground + gap + (rim - y) * maiSize;
+    return original + (lowered - original) * ease((y - 620) / 285);
+  }
+  const churchHeight = phone ? (maiTop - foundation) / (770 - 533) : churchSize;
   const churchBase = phone ? foundation - 23 * churchHeight : foundation + 120;
   const houseBase = groundAt(0);
   const activePoints = [];
@@ -750,7 +756,9 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
       const height = ease((941 - py) / 560);
       lag += .08 + .44 * tip + .16 * height;
       dx = (15 + 39 * height) * ease(length / 180) * maiSize;
-      dy = -length * (.104 + .032 * height) * maiSize;
+      // The low buds swing sideways, with less vertical travel near the hill.
+      const swing = .32 + .68 * ease((918 - py) / 140);
+      dy = -length * (.104 + .032 * height) * maiSize * swing;
       flutter = 3.2 * tip * maiSize;
     } else if (group === GARDEN) {
       if (treeX !== undefined) {
@@ -823,7 +831,7 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
         place(p, girl + (x - 953) * girlSize, lift + 49 + (986 - y) * girlSize, girlSize);
         break;
       case MAI:
-        place(p, span + (x - 1521) * maiSize, maiElevation(y, maiSize), maiSize);
+        place(p, span + (x - 1521) * maiSize, maiElevation(x, y), maiSize);
         break;
     }
   }
@@ -900,7 +908,7 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
   grove(girl + 166 * girlSize, span - 207 * maiSize, .76);
 
   const sky = bottom - (lift + 57 + 590 * girlSize) * scale;
-  return { activePoints, sky, bottom, scale, groundAt, maiScale: scale * maiSize,
+  return { activePoints, sky, bottom, scale, groundAt, maiElevation, maiScale: scale * maiSize,
     girlX: girl * scale, girlScale: scale * girlSize };
 }
 
@@ -972,7 +980,7 @@ function drawBreeze(view, time) {
     const arc = Math.min(space, (194 + 49 * Math.cos(seed)) * maiScale);
     const swing = .69 + .16 * drift - .22 * breeze(time - .8);
     const x = origin - arc * (Math.sin(u * Math.PI * .83) * swing + .14 * u);
-    const start = maiElevation(by, maiScale / scale);
+    const start = view.maiElevation(bx, by);
     const y = bottom - (start + (view.groundAt(x / scale) - start) * fall) * scale;
     const alpha = strength * ease(u * 7) * ease((1 - u) * 5);
     const roll = Math.cos(age * 3.7 + seed);
