@@ -608,19 +608,22 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
   const girlSize = churchOnly && portrait ? 1.09 : 1;
   const houseSize = Math.min(compact ? 1.05 : 1.2, span / 1670);
   const houseEnd = churchOnly ? 0 : 470 * houseSize;
-  const churchSize = churchOnly ? (portrait ? 1.27 : 1.5) : Math.min(compact ? 1.23 : 1.32, span / 1590);
+  // Centre the whole silhouette on phones, including the longer left hem.
+  const girl = phone ? span / 2 + (953 - (755 + 1117) / 2) * girlSize
+    : span * (churchOnly ? .535 : .59);
+  const branchWidth = 1521 - 1119;
+  const maiSize = phone ? Math.min(1.2, (span - girl - (1117 - 953 + 24) * girlSize) / branchWidth)
+    : Math.min(1.2, (span - girl - 161 * girlSize) / 400);
+  // Mirror the branch's inner edge and align the cross with its highest bud.
+  const inset = 14 * girlSize;
+  const churchSize = phone ? (branchWidth * maiSize - inset) / (650 - 446)
+    : churchOnly ? 1.27 : Math.min(compact ? 1.23 : 1.32, span / 1590);
+  const churchHeight = phone ? (84 + (941 - 382) * maiSize - 100) / (770 - 533) : churchSize;
+  const church = phone ? inset + (548 - 446) * churchSize
+    : churchOnly ? span * .255 : Math.max(houseEnd + 115, span * .357);
   // The wall ends 23 units above the last row of lights in the shrubs.
   // Set it on the back edge of the path on phones.
-  const churchBase = phone ? 100 - 23 * churchSize : 220;
-  let girl = span * (churchOnly ? .535 : .59);
-  let church = churchOnly ? span * .255 : Math.max(houseEnd + 115, span * .357);
-  if (phone) {
-    // Leave 24 drawing units for the skirt to sway past the right edge of the tower.
-    const spacing = (650 - 548) * churchSize + (953 - 755 + 24) * girlSize;
-    church = Math.min(span * .27, girl - spacing);
-    girl = church + spacing;
-  }
-  const maiSize = Math.min(1.2, (span - girl - 161 * girlSize) / 400);
+  const churchBase = phone ? 100 - 23 * churchHeight : 220;
   // The terrace has a cutout for the shoes. Keep this part in the same
   // coordinate space as the girl and extend the path on either side of her.
   const pathLeft = girl - (953 - 755) * girlSize;
@@ -711,7 +714,7 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
       case CHURCH:
         // Ignore the corner of the original balcony that overlaps this layer.
         if (x < 476 && y >= 753) break;
-        place(p, church + (x - 548) * churchSize, churchBase + (793 - y) * churchSize, churchSize);
+        place(p, church + (x - 548) * churchSize, churchBase + (793 - y) * churchHeight, churchSize);
         break;
       case GIRL:
         // Skip stray lights from the distant windows and leaves near her sleeves.
@@ -752,10 +755,11 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
   const start = houseEnd || -30;
   const patches = Math.ceil((span - start) / 265);
   const step = (span + 24 - start) / patches;
+  const hillRadius = phone ? 102 * churchSize : 98;
   for (let i = 0; i < patches; i++) {
     for (const p of garden.hedge) {
       const x = start + (i + (i % 2 ? 1 - p.x : p.x)) * step;
-      const hill = ease((260 - Math.abs(x - church)) / 162);
+      const hill = ease((hillRadius + 162 - Math.abs(x - church)) / 162);
       const top = 207 + 24 * Math.sin(x / 117) + 13 * Math.cos(x / 44);
       plant(p, x, top + (churchBase + 9 - top) * hill - p.y * 1.2, 1.25, .85);
     }
@@ -778,7 +782,7 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
     }
   }
   grove(churchOnly ? -90 : houseEnd - 16, church - 99 * churchSize, 1.14);
-  if (!phone) grove(church + (churchOnly ? 102 : 200) * churchSize, girl - 115 * girlSize, .86);
+  grove(church + (churchOnly ? 102 : 200) * churchSize, girl - (phone ? 198 : 115) * girlSize, .86);
   grove(girl + 166 * girlSize, span - 207 * maiSize, .76);
 
   const sky = bottom - (57 + 590 * girlSize) * scale;

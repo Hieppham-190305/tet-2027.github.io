@@ -1,4 +1,4 @@
-import { introLength, openLights } from "./lights.js?v=church-path";
+import { introLength, openLights } from "./lights.js?v=mobile-mai";
 
 const canvas = document.querySelector("#fireworks");
 const context = canvas.getContext("2d");
