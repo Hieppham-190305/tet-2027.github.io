@@ -31,6 +31,14 @@ const cores = new Map([
 const spectrum = [rose, amber, gold, jade, blue, violet, pink];
 const tau = Math.PI * 2;
 
+// Audio positions are absolute. Shell and panorama cues are relative to the
+// first note of the chorus, after the scene forms and the countdown finishes.
+const countFrom = 10;
+const chorusAt = introLength + countFrom;
+const repriseAt = 16;
+const finaleAt = repriseAt + 16;
+const saluteAt = finaleAt + 10.44;
+
 let width = 0;
 let height = 0;
 let sky = 0;
@@ -187,8 +195,14 @@ function choreograph() {
     }
   }
 
-  // Ruby, gold and cool blue. Leave room for each successive canopy.
-  shell(1.16, .45, .44, 1.03, rose, "willow", .36);
+  // A flash at the horizon on the first note, then two answering pairs.
+  for (const side of [-1, 1]) {
+    shell(0, .5 + side * .09, .98, .26, gold, "fountain");
+    shell(.265, .5 + side * .23, .97, .24, ivory, "fountain");
+    shell(.53, .5 + side * .15, .72, .29, side < 0 ? rose : amber, "peony", .5);
+    shell(1.06, .5 + side * .32, .54, .45, side < 0 ? blue : pink, "peony", .5 + side * .18);
+  }
+  shell(1.2, .45, .44, 1.03, rose, "willow", .36);
   shell(1.76, .28, .79, .38, amber);
   shell(1.96, .39, .67, .44, gold);
   shell(2.24, .61, .48, .56, blue);
@@ -218,25 +232,63 @@ function choreograph() {
   shell(14.26, .73, .56, .53, violet);
   shell(14.68, .81, .65, .43, pink);
   volley(15.02, 8, [rose, amber, gold, ivory, ivory, gold, amber, rose]);
-  shell(15.84, .32, .46, .84, blue, "willow");
-  shell(16.05, .68, .48, .94, pink, "willow");
-  shell(16.45, .5, .39, 1.04, gold, "willow");
-  volley(16.95, 9, [rose, pink, violet, blue, jade, blue, violet, pink, rose], .86);
-  volley(17.51, 10, spectrum, .89);
-  shell(17.74, .5, .52, 1.19, gold, "willow", .45);
+
+  // The second piano phrase opens like a fan and then travels back inward.
+  // Each pair starts on the same beat, with a different colour on each side.
+  function pair(beat, spread, y, size, left, right, kind = "peony", base = .16) {
+    shell(repriseAt + beat, .5 - spread, y, size, left, kind, .5 - base);
+    shell(repriseAt + beat, .5 + spread, y, size, right, kind, .5 + base);
+  }
+  pair(0, .12, .43, .74, rose, blue, "willow", .04);
+  pair(.25, .25, .5, .54, pink, jade);
+  pair(.5, .38, .63, .46, amber, violet);
+  shell(repriseAt + 1, .5, .34, .92, ivory, "willow");
+  pair(2, .36, .49, .62, violet, jade, "peony", .43);
+  pair(2.25, .22, .57, .52, blue, pink, "peony", .32);
+  pair(2.5, .1, .68, .41, jade, rose, "peony", .24);
+  volley(repriseAt + 3, 7, [violet, pink, rose, gold, rose, pink, violet], .86);
+  pair(4, .24, .39, .93, blue, silver, "willow");
+  shell(repriseAt + 4.75, .52, .6, .7, jade);
+  pair(5.5, .38, .57, .45, pink, amber);
+  volley(repriseAt + 6, 8, spectrum, .9);
+  shell(repriseAt + 6.75, .38, .37, .81, violet, "willow", .56);
+  shell(repriseAt + 7.25, .62, .44, .86, rose, "willow", .44);
+
+  // Two low, crossing runs climb to a high central bloom.
+  for (let i = 0; i < 7; i++) {
+    const u = i / 6;
+    const lift = Math.sin(Math.PI * u);
+    pair(8 + .25 * i, .4 - .8 * u, .72 - .29 * lift, .32 + .17 * lift,
+      spectrum[i], spectrum[6 - i], "peony", .35 - .7 * u);
+  }
+  shell(repriseAt + 10, .5, .37, 1.07, gold, "willow");
+  pair(10.75, .29, .53, .69, rose, blue);
+  volley(repriseAt + 11.25, 7, [amber, ivory, gold], .78);
+  pair(12, .18, .43, .78, violet, jade, "willow");
+  pair(12.75, .36, .54, .56, pink, amber);
+  shell(repriseAt + 13.5, .5, .33, .81, silver);
+  pair(14, .26, .55, .6, jade, violet);
+  volley(repriseAt + 14.75, 9, spectrum, .91);
+
+  shell(finaleAt - .16, .32, .46, .84, blue, "willow");
+  shell(finaleAt + .05, .68, .48, .94, pink, "willow");
+  shell(finaleAt + .45, .5, .39, 1.04, gold, "willow");
+  volley(finaleAt + .95, 9, [rose, pink, violet, blue, jade, blue, violet, pink, rose], .86);
+  volley(finaleAt + 1.51, 10, spectrum, .89);
+  shell(finaleAt + 1.74, .5, .52, 1.19, gold, "willow", .45);
   // Overlap a final series of high canopies with the falling gold curtain.
-  shell(18.65, .24, .45, .81, jade, "willow", .36);
-  shell(18.88, .77, .47, .88, violet, "willow", .62);
-  shell(19.67, .52, .36, .83, pink);
-  shell(20.37, .17, .53, .7, blue);
-  shell(20.62, .8, .49, .69, rose);
-  shell(21.26, .48, .47, 1.07, silver, "willow", .5);
-  shell(21.87, .28, .56, .74, amber);
-  shell(22.07, .72, .53, .71, jade);
-  volley(22.72, 7, [rose, gold, ivory, amber, ivory, gold, rose], .9);
-  shell(23.03, .18, .42, .81, gold, "willow");
-  shell(23.22, .83, .42, .8, gold, "willow");
-  shell(23.57, .5, .44, 1.13, gold, "willow");
+  shell(finaleAt + 2.65, .24, .45, .81, jade, "willow", .36);
+  shell(finaleAt + 2.88, .77, .47, .88, violet, "willow", .62);
+  shell(finaleAt + 3.67, .52, .36, .83, pink);
+  shell(finaleAt + 4.37, .17, .53, .7, blue);
+  shell(finaleAt + 4.62, .8, .49, .69, rose);
+  shell(finaleAt + 5.26, .48, .47, 1.07, silver, "willow", .5);
+  shell(finaleAt + 5.87, .28, .56, .74, amber);
+  shell(finaleAt + 6.07, .72, .53, .71, jade);
+  volley(finaleAt + 6.72, 7, [rose, gold, ivory, amber, ivory, gold, rose], .9);
+  shell(finaleAt + 7.03, .18, .42, .81, gold, "willow");
+  shell(finaleAt + 7.22, .83, .42, .8, gold, "willow");
+  shell(finaleAt + 7.57, .5, .44, 1.13, gold, "willow");
   return show;
 }
 
@@ -307,7 +359,7 @@ function panorama(columns) {
   }
 
   // Opening fan, then two waves sweeping in opposite directions.
-  fan(0, ivory, .44, .24);
+  fan(0, ivory, .44, 0);
   row(.61, .71, .19, fire, .48);
   row(1.16, .29, .27, dusk, 1.22);
   row(2.41, .62, .21, spectrum, -1.1);
@@ -328,21 +380,39 @@ function panorama(columns) {
   row(12.81, .53, .24, dusk, .82, "ring");
   row(13.61, .27, .26, spectrum, .93);
   row(14.78, .59, .22, fire, -.65);
-  fan(15.63, blue, .51, .6);
-  row(15.68, .31, .32, [violet, blue, jade, pink], .84, "rain");
-  row(16.86, .62, .26, spectrum, -.82);
-  row(17.75, .26, .24, pearl, .61, "split");
+  // Sweep the distant layers behind the paired foreground volleys.
+  fan(repriseAt, gold, .45, 0);
+  row(repriseAt + .25, .27, .23, dusk, .8, "ring");
+  row(repriseAt + 1.25, .6, .22, fire, -.65);
+  row(repriseAt + 2, .24, .28, spectrum, -.94, "split");
+  fan(repriseAt + 3, silver, .41, .54);
+  row(repriseAt + 3.5, .24, .26, pearl, .92, "rain");
+  row(repriseAt + 4.5, .65, .21, dusk, -.65, "ring");
+  row(repriseAt + 5.55, .33, .23, spectrum, -.75);
+  row(repriseAt + 6.5, .19, .18, [blue, silver, pink], .87, "split");
+  fan(repriseAt + 7.45, jade, .38, -.62);
+  row(repriseAt + 8, .28, .25, dusk, 1.5, "rain");
+  row(repriseAt + 9.5, .64, .21, fire, -.72);
+  row(repriseAt + 10.5, .22, .25, spectrum, .84, "ring");
+  fan(repriseAt + 11.25, pink, .5, .5);
+  row(repriseAt + 12, .36, .26, dusk, -.72, "split");
+  row(repriseAt + 13, .61, .22, pearl, .92);
+  row(repriseAt + 14, .24, .24, spectrum, -1.22);
+  fan(finaleAt - .37, blue, .51, .6);
+  row(finaleAt - .32, .31, .32, [violet, blue, jade, pink], .84, "rain");
+  row(finaleAt + .86, .62, .26, spectrum, -.82);
+  row(finaleAt + 1.75, .26, .24, pearl, .61, "split");
   // Stagger the canopies so the next one opens before the first goes dark.
-  row(18.61, .59, .29, dusk, -1.16, "ring");
-  fan(19.34, ivory, .48, .55);
-  row(19.6, .28, .28, fire, 1.36);
-  row(20.88, .67, .19, spectrum, -.96);
-  row(21.36, .29, .31, spectrum, .69, "rain");
-  fan(22.25, gold, .55, -.64);
-  row(22.47, .59, .24, [amber, gold, ivory], .36);
-  row(23.05, .2, .25, [gold, ivory], -.56, "rain", columns + 2);
-  row(23.72, .39, .34, [gold, amber, gold], .28, "rain");
-  fan(23.93, ivory, .39, .04);
+  row(finaleAt + 2.61, .59, .29, dusk, -1.16, "ring");
+  fan(finaleAt + 3.34, ivory, .48, .55);
+  row(finaleAt + 3.6, .28, .28, fire, 1.36);
+  row(finaleAt + 4.88, .67, .19, spectrum, -.96);
+  row(finaleAt + 5.36, .29, .31, spectrum, .69, "rain");
+  fan(finaleAt + 6.25, gold, .55, -.64);
+  row(finaleAt + 6.47, .59, .24, [amber, gold, ivory], .36);
+  row(finaleAt + 7.05, .2, .25, [gold, ivory], -.56, "rain", columns + 2);
+  row(finaleAt + 7.72, .39, .34, [gold, amber, gold], .28, "rain");
+  fan(finaleAt + 7.93, ivory, .39, .04);
   return { columns, rows, fans };
 }
 
@@ -414,8 +484,6 @@ function drawPanorama({ glow, width: w, sky: h }) {
 }
 
 const bursts = choreograph();
-const saluteAt = 26.44;
-const countFrom = 10;
 let lights;
 let phase;
 let phaseTime;
@@ -425,18 +493,37 @@ let frame;
 let lastFrame;
 let lastDigit;
 
-// The first note of the chorus in the edited track coincides with zero.
-const chorusAt = introLength + countFrom;
 let musicEnabled = false;
 let musicEnded = false;
 let musicAttempt = 0;
+let stalledFor = 0;
+let heardOpening = false;
+const trackStart = { intro: 0, countdown: introLength, fireworks: chorusAt };
 
 function musicPosition() {
-  if (phase === "intro") return phaseTime;
-  if (phase === "countdown") return introLength + phaseTime;
-  if (phase === "fireworks") return chorusAt + phaseTime;
   // Visitors opening the greeting or listening again get the whole chorus.
-  return chorusAt;
+  return phase in trackStart ? trackStart[phase] + phaseTime : chorusAt;
+}
+
+// Drive the countdown and the launch cues from the sound the listener hears.
+// A short buffer stall holds the scene. A failed stream mustn't trap it at 1.
+function advanceClock(delta) {
+  if (musicEnabled && !musicEnded && phase in trackStart) {
+    const position = piano.currentTime - trackStart[phase];
+    if (piano.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+        !piano.seeking && !piano.paused && position > phaseTime) {
+      stalledFor = 0;
+      delta = position - phaseTime;
+    } else {
+      stalledFor += delta;
+      if (stalledFor < 3) return;
+      musicEnabled = false;
+      piano.pause();
+      updateSoundButton(true);
+    }
+  }
+  elapsed += delta;
+  phaseTime += delta;
 }
 
 function updateSoundButton(retry = false) {
@@ -448,6 +535,7 @@ function updateSoundButton(retry = false) {
 
 function syncPiano(seek = false) {
   const attempt = ++musicAttempt;
+  stalledFor = 0;
   if (seek) musicEnded = false;
   updateSoundButton();
   if (!musicEnabled || musicEnded) {
@@ -471,6 +559,12 @@ function setupPiano() {
   document.querySelector("#music").hidden = false;
   sound.addEventListener("click", () => {
     musicEnabled = !musicEnabled || musicEnded;
+    // A direct visit to #phao-hoa may have started silently before the tap.
+    if (musicEnabled && phase === "fireworks" && !heardOpening && location.hash === "#phao-hoa") {
+      phaseTime = 0;
+      heardOpening = true;
+      paint();
+    }
     syncPiano(true);
   });
   // Some mobile browsers defer the first load until the play gesture.
@@ -491,9 +585,9 @@ function setupPiano() {
   });
 }
 
-function setPhase(next) {
+function setPhase(next, offset = 0) {
   phase = next;
-  phaseTime = 0;
+  phaseTime = offset;
   if (next !== "fireworks") context.clearRect(0, 0, width, height);
   ending.classList.toggle("visible", next === "finished");
   title.hidden = next !== "countdown";
@@ -656,12 +750,10 @@ function drawShow(time, showTime) {
 }
 
 function paint() {
-  if (phase === "intro" && elapsed >= introLength) setPhase("countdown");
+  if (phase === "intro" && phaseTime >= introLength) setPhase("countdown", phaseTime - introLength);
   if (phase === "countdown" && phaseTime >= countFrom) {
-    setPhase("fireworks");
-    if (musicEnabled && piano.readyState && Math.abs(piano.currentTime - chorusAt) > .22) {
-      piano.currentTime = chorusAt;
-    }
+    heardOpening = musicEnabled;
+    setPhase("fireworks", phaseTime - countFrom);
   }
   const reduced = reducedMotion.matches;
   let showTime = -1;
@@ -695,8 +787,7 @@ function tick(now) {
   // Keep the breeze smooth while the final wish stays on screen.
   if (delta >= (phase === "finished" && phaseTime > 2.15 ? .032 : .015)) {
     lastFrame = now;
-    elapsed += delta;
-    phaseTime += delta;
+    advanceClock(delta);
     paint();
   }
   if (!reducedMotion.matches || phase !== "finished") frame = requestAnimationFrame(tick);
@@ -721,6 +812,7 @@ function setPlaying(value, restartMusic = false) {
 
 function begin(next = reducedMotion.matches ? "countdown" : "intro") {
   elapsed = next === "intro" ? 0 : introLength;
+  heardOpening = musicEnabled;
   setPhase(next);
   paint();
   setPlaying(true, true);
@@ -748,9 +840,10 @@ async function start() {
     playback.addEventListener("click", () => setPlaying(!playing));
     document.addEventListener("visibilitychange", () => schedule());
     reducedMotion.addEventListener("change", () => {
-      if (reducedMotion.matches && phase === "intro") elapsed = introLength;
+      const skipIntro = reducedMotion.matches && phase === "intro";
+      if (skipIntro) elapsed = phaseTime = introLength;
       paint();
-      setPlaying(true);
+      setPlaying(true, skipIntro);
     });
   } catch (error) {
     document.querySelector("#error").hidden = false;
