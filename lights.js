@@ -609,7 +609,9 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
   const houseSize = Math.min(compact ? 1.05 : 1.2, span / 1670);
   const houseEnd = churchOnly ? 0 : 470 * houseSize;
   const churchSize = churchOnly ? (portrait ? 1.27 : 1.5) : Math.min(compact ? 1.23 : 1.32, span / 1590);
-  const churchBase = phone ? 148 : 220;
+  // The wall ends 23 units above the last row of lights in the shrubs.
+  // Set it on the back edge of the path on phones.
+  const churchBase = phone ? 100 - 23 * churchSize : 220;
   let girl = span * (churchOnly ? .535 : .59);
   let church = churchOnly ? span * .255 : Math.max(houseEnd + 115, span * .357);
   if (phone) {
