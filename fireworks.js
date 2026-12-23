@@ -8,6 +8,9 @@ const launch = document.querySelector("#launch");
 const restart = document.querySelector("#restart");
 const playback = document.querySelector("#playback");
 const controls = document.querySelector("#controls");
+const piano = document.querySelector("#piano");
+const sound = document.querySelector("#sound");
+const soundLabel = sound.querySelector(".sound-label");
 const title = document.querySelector("#title");
 const announcement = document.querySelector("#announcement");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -422,6 +425,72 @@ let frame;
 let lastFrame;
 let lastDigit;
 
+// The first note of the chorus in the edited track coincides with zero.
+const chorusAt = introLength + countFrom;
+let musicEnabled = false;
+let musicEnded = false;
+let musicAttempt = 0;
+
+function musicPosition() {
+  if (phase === "intro") return phaseTime;
+  if (phase === "countdown") return introLength + phaseTime;
+  if (phase === "fireworks") return chorusAt + phaseTime;
+  // Visitors opening the greeting or listening again get the whole chorus.
+  return chorusAt;
+}
+
+function updateSoundButton(retry = false) {
+  const active = musicEnabled && !musicEnded;
+  sound.setAttribute("aria-pressed", String(active));
+  soundLabel.textContent = retry ? "Thử lại nhạc" : active ? "Tắt nhạc" : musicEnded ? "Nghe lại" : "Bật nhạc";
+  playback.hidden = reducedMotion.matches && phase === "finished" && !active;
+}
+
+function syncPiano(seek = false) {
+  const attempt = ++musicAttempt;
+  if (seek) musicEnded = false;
+  updateSoundButton();
+  if (!musicEnabled || musicEnded) {
+    piano.pause();
+    return;
+  }
+  if (piano.error) piano.load();
+  if (seek && piano.readyState >= HTMLMediaElement.HAVE_METADATA) piano.currentTime = musicPosition();
+  if (!playing || document.hidden) {
+    piano.pause();
+    return;
+  }
+  piano.play().catch(() => {
+    if (attempt !== musicAttempt) return;
+    musicEnabled = false;
+    updateSoundButton(true);
+  });
+}
+
+function setupPiano() {
+  document.querySelector("#music").hidden = false;
+  sound.addEventListener("click", () => {
+    musicEnabled = !musicEnabled || musicEnded;
+    syncPiano(true);
+  });
+  // Some mobile browsers defer the first load until the play gesture.
+  piano.addEventListener("loadedmetadata", () => {
+    if (musicEnabled && !musicEnded) piano.currentTime = musicPosition();
+  });
+  piano.addEventListener("playing", () => sound.classList.add("audible"));
+  for (const event of ["pause", "waiting", "ended", "error"]) {
+    piano.addEventListener(event, () => sound.classList.remove("audible"));
+  }
+  piano.addEventListener("ended", () => {
+    musicEnded = true;
+    updateSoundButton();
+  });
+  piano.addEventListener("error", () => {
+    musicEnabled = false;
+    updateSoundButton(true);
+  });
+}
+
 function setPhase(next) {
   phase = next;
   phaseTime = 0;
@@ -588,7 +657,12 @@ function drawShow(time, showTime) {
 
 function paint() {
   if (phase === "intro" && elapsed >= introLength) setPhase("countdown");
-  if (phase === "countdown" && phaseTime >= countFrom) setPhase("fireworks");
+  if (phase === "countdown" && phaseTime >= countFrom) {
+    setPhase("fireworks");
+    if (musicEnabled && piano.readyState && Math.abs(piano.currentTime - chorusAt) > .22) {
+      piano.currentTime = chorusAt;
+    }
+  }
   const reduced = reducedMotion.matches;
   let showTime = -1;
   if (phase === "fireworks") showTime = phaseTime - saluteAt;
@@ -602,7 +676,7 @@ function paint() {
   if (digit && digit !== lastDigit) announcement.textContent = String(digit);
   lastDigit = digit;
   controls.hidden = elapsed < 1;
-  playback.hidden = reducedMotion.matches && phase === "finished";
+  playback.hidden = reduced && phase === "finished" && (!musicEnabled || musicEnded);
   // The same impact clock drives each rocket, flash and letter particle.
   let pulse = 0;
   if (phase === "fireworks" || (showTime >= 0 && showTime < finishTime + 3)) {
@@ -628,27 +702,28 @@ function tick(now) {
   if (!reducedMotion.matches || phase !== "finished") frame = requestAnimationFrame(tick);
 }
 
-function schedule() {
+function schedule(restartMusic = false) {
   cancelAnimationFrame(frame);
   scene.classList.toggle("paused", !playing || document.hidden);
+  syncPiano(restartMusic);
   if (!playing || document.hidden) return;
   lastFrame = performance.now();
   frame = requestAnimationFrame(tick);
 }
 
-function setPlaying(value) {
+function setPlaying(value, restartMusic = false) {
   playing = value;
   playback.classList.toggle("paused", !value);
   playback.title = value ? "Tạm dừng" : "Tiếp tục";
   playback.setAttribute("aria-label", playback.title);
-  schedule();
+  schedule(restartMusic);
 }
 
 function begin(next = reducedMotion.matches ? "countdown" : "intro") {
   elapsed = next === "intro" ? 0 : introLength;
   setPhase(next);
   paint();
-  setPlaying(true);
+  setPlaying(true, true);
 }
 
 function openChapter() {
@@ -661,6 +736,7 @@ async function start() {
   try {
     lights = await openLights(document.querySelector("#lights"), document.querySelector("#bloom"));
     resize();
+    setupPiano();
     openChapter();
     new ResizeObserver(() => {
       resize();
@@ -670,7 +746,7 @@ async function start() {
     launch.addEventListener("click", () => begin("fireworks"));
     restart.addEventListener("click", () => begin());
     playback.addEventListener("click", () => setPlaying(!playing));
-    document.addEventListener("visibilitychange", schedule);
+    document.addEventListener("visibilitychange", () => schedule());
     reducedMotion.addEventListener("change", () => {
       if (reducedMotion.matches && phase === "intro") elapsed = introLength;
       paint();
