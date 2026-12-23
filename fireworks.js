@@ -506,6 +506,123 @@ let musicAttempt = 0;
 let stalledFor = 0;
 const trackStart = { intro: 0, countdown: introLength, fireworks: chorusAt };
 
+// Cue the official video during the piano prelude. The player is visible
+// for the vocal section only, with its own playback controls available.
+const chorus = document.querySelector("#chorus");
+const listen = document.querySelector("#listen");
+// ABBA's music video, lyric video and album recording. Availability varies
+// by viewer and by site, so try the other official releases on embed errors.
+const recordings = ["3Uo0JAUWijM", "6eLnnZnXcX8", "dpdz82zW0kU"];
+let recording = 0;
+const videoStart = 44;
+const videoEnd = 82;
+const vocalLength = videoEnd - videoStart;
+let player;
+let videoReady = false;
+let videoFailed = false;
+let vocals = false;
+let videoPlaying = false;
+let videoWaiting = 0;
+
+function leaveVideo() {
+  vocals = videoPlaying = false;
+  videoWaiting = 0;
+  if (videoReady) player.pauseVideo();
+  chorus.hidden = true;
+  sound.classList.remove("audible");
+}
+
+function resumePiano() {
+  leaveVideo();
+  syncMusic(true);
+}
+
+function videoError(event) {
+  if (videoFailed) return;
+  if (event?.target && event.target !== player) return;
+  if ([100, 101, 150].includes(event?.data) && recording + 1 < recordings.length) {
+    recording++;
+    videoPlaying = videoReady = false;
+    player.destroy();
+    mountPlayer();
+    return;
+  }
+  console.warn("YouTube playback unavailable", event?.data ?? "API load failed");
+  videoFailed = true;
+  if (vocals) resumePiano();
+  updateSoundButton();
+}
+
+function videoBlocked() {
+  if (!vocals || musicMode !== "on" || !playing || document.hidden) return;
+  musicMode = "blocked";
+  videoPlaying = false;
+  updateSoundButton();
+}
+
+function onVideoState({ data, target }) {
+  if (target !== player) return;
+  if (!vocals || document.hidden || musicMode === "muted") {
+    if (data === YT.PlayerState.PLAYING) player.pauseVideo();
+    return;
+  }
+  if (data === YT.PlayerState.ENDED) return resumePiano();
+  if (data === YT.PlayerState.PLAYING) {
+    musicMode = "on";
+    videoPlaying = true;
+    videoWaiting = 0;
+    sound.classList.add("audible");
+    updateSoundButton();
+    if (!playing) setPlaying(true);
+  } else if (data === YT.PlayerState.PAUSED && videoPlaying && playing) {
+    setPlaying(false);
+  }
+}
+
+function mountPlayer() {
+  player = new YT.Player("youtube", {
+    width: 320, height: 200, videoId: recordings[recording],
+    playerVars: { origin: location.origin, playsinline: 1, rel: 0, start: videoStart, end: videoEnd },
+    events: {
+      onReady({ target }) {
+        if (target !== player) return;
+        videoReady = true;
+        if (vocals) syncMusic(true);
+      },
+      onStateChange: onVideoState, onError: videoError, onAutoplayBlocked: videoBlocked,
+    },
+  });
+}
+
+function prepareVideo() {
+  window.onYouTubeIframeAPIReady = mountPlayer;
+  const script = document.createElement("script");
+  script.src = "https://www.youtube.com/iframe_api";
+  script.onerror = videoError;
+  document.head.append(script);
+}
+
+function syncVideo(seek) {
+  piano.pause();
+  const enabled = musicMode !== "muted";
+  chorus.hidden = !enabled;
+  if (!videoReady) return;
+  if (!enabled || !playing || document.hidden) {
+    videoPlaying = false;
+    player.pauseVideo();
+    sound.classList.remove("audible");
+    return;
+  }
+  if (musicMode === "blocked") return;
+  videoWaiting = 0;
+  if (seek) {
+    videoPlaying = false;
+    player.loadVideoById({ videoId: recordings[recording], startSeconds: videoStart + phaseTime, endSeconds: videoEnd });
+  } else {
+    player.playVideo();
+  }
+}
+
 function musicPosition() {
   // Visitors opening the greeting or listening again get the whole chorus.
   return phase in trackStart ? trackStart[phase] + phaseTime : chorusAt;
@@ -514,7 +631,25 @@ function musicPosition() {
 // Drive the countdown and the launch cues from the sound the listener hears.
 // A short buffer stall holds the scene. A failed stream mustn't trap it at 1.
 function advanceClock(delta) {
-  if (musicMode === "on" && phase in trackStart) {
+  if (vocals && musicMode === "on") {
+    const position = videoPlaying ? player.getCurrentTime() - videoStart : -1;
+    if (position >= vocalLength - .05) {
+      phaseTime = vocalLength;
+      resumePiano();
+      return;
+    }
+    if (position > phaseTime) {
+      videoWaiting = 0;
+      delta = position - phaseTime;
+    } else {
+      videoWaiting += delta;
+      if (videoWaiting < (videoReady ? 4 : 6)) return;
+      // Neither an unreachable embed nor a stalled stream can freeze the show.
+      videoFailed = true;
+      resumePiano();
+      return;
+    }
+  } else if (musicMode === "on" && phase in trackStart) {
     const position = piano.currentTime - trackStart[phase];
     if (piano.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
         !piano.seeking && !piano.paused && position > phaseTime) {
@@ -531,19 +666,22 @@ function advanceClock(delta) {
   }
   elapsed += delta;
   phaseTime += delta;
+  if (vocals && phaseTime >= vocalLength) resumePiano();
 }
 
 function updateSoundButton() {
   const active = musicMode === "on";
+  listen.hidden = !videoFailed || phase !== "fireworks" || musicMode === "muted";
   sound.setAttribute("aria-pressed", String(active));
   soundLabel.textContent = musicLabels[musicMode];
   playback.hidden = reducedMotion.matches && phase === "finished" && !active;
 }
 
-function syncPiano(seek = false) {
+function syncMusic(seek = false) {
   const attempt = ++musicAttempt;
   stalledFor = 0;
   updateSoundButton();
+  if (vocals) return syncVideo(seek);
   if (musicMode !== "on") {
     piano.pause();
     return;
@@ -561,23 +699,24 @@ function syncPiano(seek = false) {
   });
 }
 
-function enablePiano() {
+function enableMusic() {
   musicMode = "on";
-  syncPiano(true);
+  syncMusic(true);
 }
 
-function tryPiano() {
+function tryMusic() {
   if (playing && !document.hidden && (musicMode === "blocked" ||
-      (musicMode === "on" && piano.paused))) enablePiano();
+      (!vocals && musicMode === "on" && piano.paused))) enableMusic();
 }
 
-function setupPiano() {
+function setupMusic() {
+  prepareVideo();
   if (document.hidden) piano.pause();
   document.querySelector("#music").hidden = false;
   sound.addEventListener("click", () => {
-    if (musicMode !== "on") return enablePiano();
+    if (musicMode !== "on") return enableMusic();
     musicMode = "muted";
-    syncPiano();
+    syncMusic();
   });
   // Mouse activation starts on press, touch and pen on release. Keep play()
   // in the event handler, including while fonts and particle data are loading.
@@ -585,19 +724,19 @@ function setupPiano() {
     if (event.target.closest?.("button, a") || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Escape" || event.key === "Tab" || event.button > 0) return;
     if (event.type === "pointerdown" && event.pointerType !== "mouse") return;
-    tryPiano();
+    tryMusic();
   }
   for (const type of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) {
     document.addEventListener(type, firstInteraction, { capture: true, passive: true });
   }
-  window.addEventListener("focus", tryPiano);
-  window.addEventListener("pageshow", tryPiano);
+  window.addEventListener("focus", tryMusic);
+  window.addEventListener("pageshow", tryMusic);
   // Some mobile browsers defer the first load until the play gesture.
   piano.addEventListener("loadedmetadata", () => {
     if (musicMode === "on") piano.currentTime = musicPosition();
   });
   piano.addEventListener("playing", () => {
-    if (musicMode === "muted" || !playing || document.hidden) {
+    if (vocals || musicMode === "muted" || !playing || document.hidden) {
       piano.pause();
       return;
     }
@@ -609,18 +748,26 @@ function setupPiano() {
     sound.classList.add("audible");
   });
   for (const event of ["pause", "waiting", "ended", "error"]) {
-    piano.addEventListener(event, () => sound.classList.remove("audible"));
+    piano.addEventListener(event, () => {
+      if (!videoPlaying) sound.classList.remove("audible");
+    });
   }
   piano.addEventListener("error", () => {
-    if (musicMode === "muted") return;
+    if (vocals || musicMode === "muted") return;
     musicMode = "error";
     updateSoundButton();
   });
 }
 
 function setPhase(next, offset = 0) {
+  const wasVideo = vocals;
+  if (wasVideo) leaveVideo();
   phase = next;
   phaseTime = offset;
+  vocals = next === "fireworks" && !videoFailed && offset < vocalLength;
+  if (vocals && musicMode !== "muted") musicMode = "on";
+  updateSoundButton();
+  if (wasVideo && next === "finished") syncMusic(true);
   if (next !== "fireworks") context.clearRect(0, 0, width, height);
   ending.classList.toggle("visible", next === "finished");
   title.hidden = next !== "countdown";
@@ -786,6 +933,7 @@ function paint() {
   if (phase === "intro" && phaseTime >= introLength) setPhase("countdown", phaseTime - introLength);
   if (phase === "countdown" && phaseTime >= countFrom) {
     setPhase("fireworks", phaseTime - countFrom);
+    if (vocals) syncMusic(true);
   }
   const reduced = reducedMotion.matches;
   let showTime = -1;
@@ -834,7 +982,7 @@ function schedule(restartMusic = false) {
     musicMode = "on";
     restartMusic = true;
   }
-  syncPiano(restartMusic);
+  syncMusic(restartMusic);
   if (!playing || document.hidden) return;
   lastFrame = performance.now();
   frame = requestAnimationFrame(tick);
@@ -863,7 +1011,7 @@ function entryPhase() {
 
 async function start() {
   try {
-    setupPiano();
+    setupMusic();
     lights = await openLights(document.querySelector("#lights"), document.querySelector("#bloom"));
     resize();
     // If native autoplay or an early tap has already started the intro, join
