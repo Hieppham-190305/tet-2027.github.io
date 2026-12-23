@@ -633,6 +633,15 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
   // Centre the whole silhouette on phones, including the longer left hem.
   const girl = phone ? span / 2 + (953 - (755 + 1117) / 2) * girlSize
     : span * (churchOnly ? .535 : .59);
+  // A rounded crown under the shoes. The longer left slope rolls out into
+  // the garden, while the right shoulder falls away below the mai.
+  function groundAt(x) {
+    const t = (x - girl) / (x < girl ? girl : span - girl);
+    const slope = t < 0 ? 2.95 : 3.9;
+    return 45 + 108 * Math.exp(-slope * t * t)
+      + 4 * Math.sin(12 * t) * Math.sin(5 * t);
+  }
+  const lift = groundAt(girl) - 96;
   const branchWidth = 1521 - 1119;
   const maiSize = phone ? Math.min(1.2, (span - girl - (1117 - 953 + 24) * girlSize) / branchWidth)
     : Math.min(1.2, (span - girl - 161 * girlSize) / 400);
@@ -640,20 +649,22 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
   const inset = 14 * girlSize;
   const churchSize = phone ? (branchWidth * maiSize - inset) / (650 - 446)
     : churchOnly ? 1.27 : Math.min(compact ? 1.23 : 1.32, span / 1590);
-  const churchHeight = phone ? (maiElevation(382, maiSize) - 100) / (770 - 533) : churchSize;
   const church = phone ? inset + (548 - 446) * churchSize
     : churchOnly ? span * .255 : Math.max(houseEnd + 115, span * .357);
-  // The wall ends 23 units above the last row of lights in the shrubs.
-  // Set it on the back edge of the path on phones.
-  const churchBase = phone ? 100 - 23 * churchHeight : 220;
+  // Keep buildings upright. Let the slope hide the bottom of the walls.
+  const foundation = groundAt(church);
+  const churchHeight = phone ? (maiElevation(382, maiSize) - foundation) / (770 - 533) : churchSize;
+  const churchBase = phone ? foundation - 23 * churchHeight : foundation + 120;
+  const houseBase = groundAt(0);
   const activePoints = [];
 
   // Coordinates are measured from the left and up from the ground.
   function place(point, x, elevation, size, shade = 1, treeX) {
-    // Clip the garden and the shrubs embedded in the building layers at
-    // the same path edge, regardless of the scale of each building.
+    // Trees follow the terrain at their roots without bending their crowns.
+    const localHeight = elevation;
+    if (point.group === GARDEN) elevation += groundAt(treeX ?? x) - 100;
     if (point.group === HOUSE || point.group === CHURCH || point.group === GARDEN) {
-      shade *= ease((elevation - 100) / 14);
+      shade *= ease((elevation - groundAt(x)) / 14);
     }
     if (shade <= .01 || x < -16 || x > span + 16) return;
     point.tx = x * scale;
@@ -677,21 +688,21 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
       flutter = 3.2 * tip * maiSize;
     } else if (group === GARDEN) {
       if (treeX !== undefined) {
-        const trunk = Math.max(0, elevation - 121);
+        const trunk = Math.max(0, localHeight - 121);
         const crown = ease(trunk / 150);
         lag += .13 + .35 * crown;
         dx = trunk * .085 * crown;
         dy = (x - treeX) * .09 * crown;
         flutter = crown * 2.5;
       } else {
-        const leaf = ease((elevation - 93) / 113);
+        const leaf = ease((localHeight - 93) / 113);
         lag += .23 + leaf * .16;
         dx = leaf * 9;
         dy = leaf * -2;
         flutter = leaf * 1.4;
       }
     } else if (group === HOUSE && point.green >= point.red * .98 && point.blue < 45) {
-      const leaf = ease((elevation - 92) / 120);
+      const leaf = ease((elevation - houseBase) / 120);
       lag += .31;
       dx = leaf * 12;
       dy = -leaf * 3;
@@ -727,7 +738,7 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
       case HOUSE:
         if (churchOnly) break;
         if (x < 470 || (x < 482 && y < 850)) {
-          place(p, (x - 9) * houseSize, 96 + (924 - y) * houseSize, houseSize);
+          place(p, (x - 9) * houseSize, houseBase + (924 - y) * houseSize, houseSize);
         } else if (y >= 700) {
           // Distant windows and foliage belong to the hill below the church.
           place(p, church + (x - 548) * churchSize, churchBase + (793 - y) * churchSize, churchSize,
@@ -743,7 +754,7 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
         // Skip stray lights from the distant windows and leaves near her sleeves.
         if (y > 742 && y < 795 && x < 842) break;
         if (p.green > p.red * .95 && (x < 860 || x > 1100)) break;
-        place(p, girl + (x - 953) * girlSize, 49 + (986 - y) * girlSize, girlSize);
+        place(p, girl + (x - 953) * girlSize, lift + 49 + (986 - y) * girlSize, girlSize);
         break;
       case MAI:
         place(p, span + (x - 1521) * maiSize, maiElevation(y, maiSize), maiSize);
@@ -751,22 +762,31 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
     }
   }
 
-  // One light per cell across the entire viewport. Small fixed offsets break
-  // up straight lines without clustering the lights or moving them in the wind.
+  // Fill deeper columns with more lights, keeping the spacing even on the slopes.
   const pitch = Math.max(5.2, 7.6 * scale);
-  const rows = Math.max(1, Math.round(96 * scale / pitch));
-  const columns = Math.min(Math.floor(garden.path.length / rows), Math.max(1, Math.round(width / pitch)));
-  const stride = garden.path.length / (columns * rows);
+  const columns = Math.max(1, Math.round(width / pitch));
+  const heights = Array.from({ length: columns }, (_, i) => groundAt((i + .5) * span / columns));
+  const totalHeight = heights.reduce((sum, h) => sum + h, 0);
+  // Budget half a cell per column for rounding so no particle is used twice.
+  const rowDensity = Math.min(scale / pitch, (garden.path.length - columns * .5) / totalHeight);
+  const counts = heights.map(h => Math.max(1, Math.round(h * rowDensity)));
+  const stride = garden.path.length / counts.reduce((a, b) => a + b, 0);
+  let index = 0;
   for (let col = 0; col < columns; col++) {
-    for (let row = 0; row < rows; row++) {
-      const p = garden.path[Math.floor((col * rows + row) * stride)];
-      const jitterX = (p.phase / TAU - .5) * .48;
-      const jitterY = (p.depth - 1.35) * .32;
+    for (let row = 0; row < counts[col]; row++) {
+      const p = garden.path[Math.floor(index++ * stride)];
+      const jitterX = (p.phase / TAU - .5) * .56;
+      const jitterY = (p.depth - 1.35) * .38;
       const x = (col + (row % 2 ? .68 : .32) + jitterX) * span / columns;
-      const elevation = (row + .5 + jitterY) * 96 / rows;
+      const surface = groundAt(x);
+      const elevation = (row + .5 + jitterY) * surface / counts[col];
       const foot = Math.abs((x - girl) / girlSize - 10);
-      const clearShoes = 1 - ease((94 - foot) / 13) * ease((elevation - 36) / 12);
-      place(p, x, elevation, pitch / (7.6 * scale), clearShoes * ease(elevation / 46));
+      const clearShoes = 1 - ease((94 - foot) / 13) * ease((elevation - lift - 36) / 12);
+      // Catch the light along the upper slope and soften it below the shoes.
+      const depth = surface - elevation;
+      const shadow = (1 - ease(foot / 120)) * Math.exp(-Math.abs(elevation - lift - 45) / 15);
+      const shade = ease(elevation / 49) * (.63 + 1.08 * Math.exp(-depth / 29)) * (1 - .62 * shadow);
+      place(p, x, elevation, pitch / (7.6 * scale), clearShoes * shade);
     }
   }
 
@@ -783,12 +803,13 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
   const patches = Math.ceil((span - start) / 265);
   const step = (span + 24 - start) / patches;
   const hillRadius = phone ? 102 * churchSize : 98;
+  const hedgeTop = 100 + (churchBase - foundation) + 9;
   for (let i = 0; i < patches; i++) {
     for (const p of garden.hedge) {
       const x = start + (i + (i % 2 ? 1 - p.x : p.x)) * step;
       const hill = ease((hillRadius + 162 - Math.abs(x - church)) / 162);
       const top = 207 + 24 * Math.sin(x / 117) + 13 * Math.cos(x / 44);
-      plant(p, x, top + (churchBase + 9 - top) * hill - p.y * 1.2, 1.25, .85);
+      plant(p, x, top + (hedgeTop - top) * hill - p.y * 1.2, 1.25, .85);
     }
   }
 
@@ -812,8 +833,8 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
   grove(church + (churchOnly ? 102 : 200) * churchSize, girl - (phone ? 198 : 115) * girlSize, .86);
   grove(girl + 166 * girlSize, span - 207 * maiSize, .76);
 
-  const sky = bottom - (57 + 590 * girlSize) * scale;
-  return { activePoints, sky, bottom, scale, maiScale: scale * maiSize,
+  const sky = bottom - (lift + 57 + 590 * girlSize) * scale;
+  return { activePoints, sky, bottom, scale, groundAt, maiScale: scale * maiSize,
     girlX: girl * scale, girlScale: scale * girlSize };
 }
 
@@ -886,7 +907,7 @@ function drawBreeze(view, time) {
     const swing = .69 + .16 * drift - .22 * breeze(time - .8);
     const x = origin - arc * (Math.sin(u * Math.PI * .83) * swing + .14 * u);
     const start = maiElevation(by, maiScale / scale);
-    const y = bottom - (start + (100 - start) * fall) * scale;
+    const y = bottom - (start + (view.groundAt(x / scale) - start) * fall) * scale;
     const alpha = strength * ease(u * 7) * ease((1 - u) * 5);
     const roll = Math.cos(age * 3.7 + seed);
     const angle = seed + age * 1.6 + .7 * drift;
@@ -909,7 +930,7 @@ function drawBreeze(view, time) {
     const seed = i * 2.4;
     const age = (time / (6 + 2 * Math.sin(seed)) + i * .618) % 1;
     const x = width * ((i * .38197) % 1) + scale * (115 * (age - .5) + 24 * Math.sin(seed + 4 * age));
-    const y = bottom - scale * (140 + age * 239 + 99 * Math.cos(seed) + 23 * Math.sin(8 * age + seed));
+    const y = bottom - scale * (view.groundAt(x / scale) + 40 + age * 239 + 99 * Math.cos(seed) + 23 * Math.sin(8 * age + seed));
     const light = Math.sin(Math.PI * age) ** 2 * (.69 + .31 * Math.sin(time * 2 + seed));
     glow(x, y, Math.max(.73, scale * (2 + Math.cos(seed))), 255, 197, 64, light * strength);
   }
