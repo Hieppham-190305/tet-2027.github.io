@@ -10,7 +10,7 @@
     <link rel="preload" href="./assets/GreatVibes.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="preload" href="./assets/DancingScript.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="stylesheet" href="./style.css?v=piano">
-    <script type="module" src="./fireworks.js?v=chorus2"></script>
+    <script type="module" src="./fireworks.js?v=piano-loop"></script>
   </head>
   <body>
     <main id="scene" aria-label="Đêm giao thừa Tết 2027">
@@ -35,14 +35,14 @@
         <p id="wish">Mình chúc bạn và gia đình một năm bình an. Mong những điều bạn ấp ủ cũng nở hoa như cành mai đêm nay.</p>
         <button id="launch" type="button">Xem lại pháo hoa</button>
       </section>
-      <audio id="piano" preload="metadata" src="./assets/happy-new-year-piano.mp3?v=chorus2"></audio>
+      <audio id="piano" loop preload="auto" src="./assets/happy-new-year-piano.mp3?v=chorus2"></audio>
       <div id="music" hidden>
-        <button id="sound" type="button" title="Happy New Year · Piano" aria-pressed="false">
+        <button id="sound" type="button" title="Happy New Year · Piano" aria-pressed="true">
           <svg class="note" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
             <path d="M8 5.4 21 2v14c0 3.8-7 5.5-7 1.5 0-2.3 3.2-3.9 5-3.2V7.2l-9 2.3v9c0 3.8-7 5.5-7 1.5 0-2.3 3.2-3.9 5-3.2Z"/>
           </svg>
           <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-          <span class="sound-label">Bật nhạc</span>
+          <span class="sound-label">Tắt nhạc</span>
         </button>
         <button type="button" id="music-info" aria-label="Thông tin bản nhạc" popovertarget="credit">
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">

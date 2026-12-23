@@ -493,11 +493,17 @@ let frame;
 let lastFrame;
 let lastDigit;
 
-let musicEnabled = false;
-let musicEnded = false;
+// Only a browser autoplay block should be cleared by tapping the scene.
+// An explicit mute lasts through replays, pauses and tab changes.
+let musicMode = "on";
+const musicLabels = {
+  on: "Tắt nhạc",
+  muted: "Bật nhạc",
+  blocked: "Chạm để bật nhạc",
+  error: "Thử lại nhạc",
+};
 let musicAttempt = 0;
 let stalledFor = 0;
-let heardOpening = false;
 const trackStart = { intro: 0, countdown: introLength, fireworks: chorusAt };
 
 function musicPosition() {
@@ -508,7 +514,7 @@ function musicPosition() {
 // Drive the countdown and the launch cues from the sound the listener hears.
 // A short buffer stall holds the scene. A failed stream mustn't trap it at 1.
 function advanceClock(delta) {
-  if (musicEnabled && !musicEnded && phase in trackStart) {
+  if (musicMode === "on" && phase in trackStart) {
     const position = piano.currentTime - trackStart[phase];
     if (piano.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
         !piano.seeking && !piano.paused && position > phaseTime) {
@@ -517,28 +523,28 @@ function advanceClock(delta) {
     } else {
       stalledFor += delta;
       if (stalledFor < 3) return;
-      musicEnabled = false;
+      ++musicAttempt;
+      musicMode = "error";
       piano.pause();
-      updateSoundButton(true);
+      updateSoundButton();
     }
   }
   elapsed += delta;
   phaseTime += delta;
 }
 
-function updateSoundButton(retry = false) {
-  const active = musicEnabled && !musicEnded;
+function updateSoundButton() {
+  const active = musicMode === "on";
   sound.setAttribute("aria-pressed", String(active));
-  soundLabel.textContent = retry ? "Thử lại nhạc" : active ? "Tắt nhạc" : musicEnded ? "Nghe lại" : "Bật nhạc";
+  soundLabel.textContent = musicLabels[musicMode];
   playback.hidden = reducedMotion.matches && phase === "finished" && !active;
 }
 
 function syncPiano(seek = false) {
   const attempt = ++musicAttempt;
   stalledFor = 0;
-  if (seek) musicEnded = false;
   updateSoundButton();
-  if (!musicEnabled || musicEnded) {
+  if (musicMode !== "on") {
     piano.pause();
     return;
   }
@@ -548,40 +554,55 @@ function syncPiano(seek = false) {
     piano.pause();
     return;
   }
-  piano.play().catch(() => {
+  piano.play().catch(error => {
     if (attempt !== musicAttempt) return;
-    musicEnabled = false;
-    updateSoundButton(true);
+    musicMode = error.name === "NotAllowedError" ? "blocked" : "error";
+    updateSoundButton();
   });
+}
+
+function enablePiano() {
+  // On a direct visit, let the first tap start the opening volley with its music.
+  if (musicMode === "blocked" && phase === "fireworks" && location.hash === "#phao-hoa") {
+    phaseTime = 0;
+    paint();
+  }
+  musicMode = "on";
+  syncPiano(true);
 }
 
 function setupPiano() {
   document.querySelector("#music").hidden = false;
   sound.addEventListener("click", () => {
-    musicEnabled = !musicEnabled || musicEnded;
-    // A direct visit to #phao-hoa may have started silently before the tap.
-    if (musicEnabled && phase === "fireworks" && !heardOpening && location.hash === "#phao-hoa") {
-      phaseTime = 0;
-      heardOpening = true;
-      paint();
-    }
-    syncPiano(true);
+    if (musicMode !== "on") return enablePiano();
+    musicMode = "muted";
+    syncPiano();
+  });
+  // Play directly in the first gesture on browsers that require it. The
+  // animation runs on its own clock until the visitor interacts.
+  scene.addEventListener("click", event => {
+    if (musicMode === "blocked" && playing && !sound.contains(event.target)) enablePiano();
+  });
+  scene.addEventListener("touchend", event => {
+    if (musicMode === "blocked" && playing && !event.target.closest("button, a")) enablePiano();
+  }, { passive: true });
+  document.addEventListener("keydown", event => {
+    if (musicMode !== "blocked" || !playing || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target.closest("button, a") || event.key === "Escape" || event.key === "Tab") return;
+    enablePiano();
   });
   // Some mobile browsers defer the first load until the play gesture.
   piano.addEventListener("loadedmetadata", () => {
-    if (musicEnabled && !musicEnded) piano.currentTime = musicPosition();
+    if (musicMode === "on") piano.currentTime = musicPosition();
   });
   piano.addEventListener("playing", () => sound.classList.add("audible"));
   for (const event of ["pause", "waiting", "ended", "error"]) {
     piano.addEventListener(event, () => sound.classList.remove("audible"));
   }
-  piano.addEventListener("ended", () => {
-    musicEnded = true;
-    updateSoundButton();
-  });
   piano.addEventListener("error", () => {
-    musicEnabled = false;
-    updateSoundButton(true);
+    if (musicMode === "muted") return;
+    musicMode = "error";
+    updateSoundButton();
   });
 }
 
@@ -752,7 +773,6 @@ function drawShow(time, showTime) {
 function paint() {
   if (phase === "intro" && phaseTime >= introLength) setPhase("countdown", phaseTime - introLength);
   if (phase === "countdown" && phaseTime >= countFrom) {
-    heardOpening = musicEnabled;
     setPhase("fireworks", phaseTime - countFrom);
   }
   const reduced = reducedMotion.matches;
@@ -768,7 +788,7 @@ function paint() {
   if (digit && digit !== lastDigit) announcement.textContent = String(digit);
   lastDigit = digit;
   controls.hidden = elapsed < 1;
-  playback.hidden = reduced && phase === "finished" && (!musicEnabled || musicEnded);
+  playback.hidden = reduced && phase === "finished" && musicMode !== "on";
   // The same impact clock drives each rocket, flash and letter particle.
   let pulse = 0;
   if (phase === "fireworks" || (showTime >= 0 && showTime < finishTime + 3)) {
@@ -812,7 +832,6 @@ function setPlaying(value, restartMusic = false) {
 
 function begin(next = reducedMotion.matches ? "countdown" : "intro") {
   elapsed = next === "intro" ? 0 : introLength;
-  heardOpening = musicEnabled;
   setPhase(next);
   paint();
   setPlaying(true, true);
