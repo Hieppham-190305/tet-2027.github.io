@@ -605,12 +605,19 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
     height / (portrait ? 2110 : compact ? 1750 : 1550));
   const span = width / scale;
   const bottom = height * (portrait ? .977 : .995);
-  const girl = span * (churchOnly && portrait ? .535 : .59);
   const girlSize = churchOnly && portrait ? 1.09 : 1;
   const houseSize = Math.min(compact ? 1.05 : 1.2, span / 1670);
   const houseEnd = churchOnly ? 0 : 470 * houseSize;
-  const church = churchOnly ? span * (portrait ? .255 : .342) : Math.max(houseEnd + 115, span * .357);
   const churchSize = churchOnly ? (portrait ? 1.27 : 1.5) : Math.min(compact ? 1.23 : 1.32, span / 1590);
+  const churchBase = phone ? 148 : 220;
+  let girl = span * (churchOnly ? .535 : .59);
+  let church = churchOnly ? span * .255 : Math.max(houseEnd + 115, span * .357);
+  if (phone) {
+    // Leave 24 drawing units for the skirt to sway past the right edge of the tower.
+    const spacing = (650 - 548) * churchSize + (953 - 755 + 24) * girlSize;
+    church = Math.min(span * .27, girl - spacing);
+    girl = church + spacing;
+  }
   const maiSize = Math.min(1.2, (span - girl - 161 * girlSize) / 400);
   // The terrace has a cutout for the shoes. Keep this part in the same
   // coordinate space as the girl and extend the path on either side of her.
@@ -695,14 +702,14 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
           place(p, (x - 9) * houseSize, 96 + (924 - y) * houseSize, houseSize);
         } else if (y >= 700) {
           // Distant windows and foliage belong to the hill below the church.
-          place(p, church + (x - 548) * churchSize, 220 + (793 - y) * churchSize, churchSize,
+          place(p, church + (x - 548) * churchSize, churchBase + (793 - y) * churchSize, churchSize,
             ease((girl - 126 - church - (x - 548) * churchSize) / 65));
         }
         break;
       case CHURCH:
         // Ignore the corner of the original balcony that overlaps this layer.
         if (x < 476 && y >= 753) break;
-        place(p, church + (x - 548) * churchSize, 220 + (793 - y) * churchSize, churchSize);
+        place(p, church + (x - 548) * churchSize, churchBase + (793 - y) * churchSize, churchSize);
         break;
       case GIRL:
         // Skip stray lights from the distant windows and leaves near her sleeves.
@@ -748,7 +755,7 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
       const x = start + (i + (i % 2 ? 1 - p.x : p.x)) * step;
       const hill = ease((260 - Math.abs(x - church)) / 162);
       const top = 207 + 24 * Math.sin(x / 117) + 13 * Math.cos(x / 44);
-      plant(p, x, top + (229 - top) * hill - p.y * 1.2, 1.25, .85);
+      plant(p, x, top + (churchBase + 9 - top) * hill - p.y * 1.2, 1.25, .85);
     }
   }
 
@@ -769,7 +776,7 @@ function positionScene(points, garden, width, height, { portrait, churchOnly, ta
     }
   }
   grove(churchOnly ? -90 : houseEnd - 16, church - 99 * churchSize, 1.14);
-  grove(church + (churchOnly ? 102 : 200) * churchSize, girl - 115 * girlSize, .86);
+  if (!phone) grove(church + (churchOnly ? 102 : 200) * churchSize, girl - 115 * girlSize, .86);
   grove(girl + 166 * girlSize, span - 207 * maiSize, .76);
 
   const sky = bottom - (57 + 590 * girlSize) * scale;
