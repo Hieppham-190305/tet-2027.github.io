@@ -159,41 +159,6 @@ button {
 #controls { right: max(env(safe-area-inset-right), 10px); }
 #music { left: max(env(safe-area-inset-left), 14px); }
 
-#chorus {
-  position: absolute;
-  top: calc(max(env(safe-area-inset-top), 10px) + 48px);
-  left: max(env(safe-area-inset-left), 14px);
-  width: clamp(200px, 23vw, 356px);
-  height: 200px;
-  outline: 1px solid #ffd28f50;
-  box-shadow: 0 4px 22px #0009;
-  background: #000;
-}
-
-#youtube { display: block; width: 100%; height: 100%; border: 0; }
-
-#listen {
-  position: absolute;
-  top: calc(max(env(safe-area-inset-top), 10px) + 43px);
-  left: max(env(safe-area-inset-left), 14px);
-  padding: 6px 8px;
-  background: #100b05bd;
-  border-radius: 12px;
-  color: #ffda93;
-  font-size: 12px;
-  text-decoration: none;
-}
-
-#listen:hover, #listen:focus-visible { text-decoration: underline; }
-
-@media (max-width: 600px) and (orientation: portrait) {
-  #chorus { width: min(72vw, 320px); left: 50%; transform: translateX(-50%); }
-}
-
-@media (max-height: 500px) {
-  #chorus { top: 40px; left: max(env(safe-area-inset-left), 6px); }
-}
-
 #sound {
   display: flex;
   gap: 8px;
