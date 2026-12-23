@@ -1,0 +1,241 @@
+@font-face {
+  font-family: "Great Vibes";
+  src: url("./assets/GreatVibes.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Dancing Script";
+  src: url("./assets/DancingScript.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  background: #000;
+  color: #ffe3af;
+  font-family: system-ui, sans-serif;
+}
+
+body, h1, p { margin: 0; }
+
+#scene {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  background: #000;
+}
+
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#bloom {
+  mix-blend-mode: screen;
+  filter: blur(clamp(5px, 1vmin, 12px));
+  opacity: .47;
+}
+
+#fireworks { mix-blend-mode: screen; }
+
+#title {
+  position: absolute;
+  left: 50%;
+  top: var(--title-y);
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  animation: reveal .8s ease-out;
+  font: 500 clamp(11px, 1.45vmin, 16px)/1.5 system-ui, sans-serif;
+  letter-spacing: .32em;
+  text-transform: uppercase;
+  color: #f4ce8a;
+  text-shadow: 0 0 14px #ffad4852;
+  gap: 1.15em;
+}
+
+#title::before, #title::after, .blossom::before, .blossom::after {
+  content: "";
+  width: clamp(20px, 5.5vw, 74px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e5a451be);
+}
+
+#title::after, .blossom::after { transform: rotate(180deg); }
+
+#ending {
+  visibility: hidden;
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--sky-height);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  container-type: size;
+  text-align: center;
+  text-wrap: balance;
+}
+
+#ending.visible { visibility: visible; }
+#ending > * { flex-shrink: 0; }
+#ending.visible :is(.blossom, #launch) { animation: arrive .82s ease-out backwards; }
+
+/* Text provides responsive line breaks and screen-reader content.
+   The visible strokes come from the sparks on the light canvas. */
+#greeting, #wish { opacity: 0; }
+
+.blossom {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: #ffd36c;
+  margin-bottom: clamp(8px, 3.2cqh, 18px);
+}
+
+.blossom svg {
+  width: clamp(24px, 8cqh, 38px);
+  filter: drop-shadow(0 0 8px #ff9e2070);
+}
+
+#greeting {
+  max-width: 94vw;
+  font: 400 clamp(25px, min(8.6vw, 13cqh), 68px)/1.32 "Great Vibes", cursive;
+  color: #ffdd94;
+  text-shadow: 0 0 18px #ffad4859;
+}
+
+#wish {
+  max-width: min(88vw, 24em);
+  margin: clamp(10px, 4cqh, 22px) 0 clamp(16px, 6cqh, 34px);
+  font: 500 clamp(18px, min(5.6vw, 7.4cqh), 30px)/1.48 "Dancing Script", cursive;
+  color: #ffedce;
+}
+
+button {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #ffd28f66;
+  border-radius: 50%;
+  background: #100b0599;
+  color: #ffdda2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .2s, border-color .2s, color .2s;
+}
+
+#launch {
+  border-radius: 24px;
+  padding: 0 22px;
+  font: 500 clamp(13px, 1.7vmin, 16px)/1.3 system-ui, sans-serif;
+  letter-spacing: .02em;
+}
+
+#restart {
+  width: 44px;
+  font: 24px/1 Arial, sans-serif;
+}
+
+#controls {
+  position: absolute;
+  top: max(env(safe-area-inset-top), 10px);
+  right: max(env(safe-area-inset-right), 10px);
+  display: flex;
+  animation: reveal .8s ease-out;
+}
+
+#controls button {
+  width: 44px;
+  border-color: transparent;
+  color: #ffda969e;
+  background: transparent;
+}
+
+#playback span {
+  height: 14px;
+  width: 6px;
+  border-inline: 2px solid currentColor;
+}
+
+#playback.paused span {
+  width: 0;
+  height: 0;
+  border: 7px solid transparent;
+  border-left: 11px solid currentColor;
+  margin-left: 9px;
+}
+
+button:hover, button:focus-visible, #controls button:is(:hover, :focus-visible, .paused) {
+  background: #40250989;
+  border-color: #ffd28fc4;
+  color: #fff0d1;
+}
+
+button:focus-visible {
+  outline: 2px solid #ffcf85;
+  outline-offset: 3px;
+}
+
+[hidden] { display: none !important; }
+
+#error, noscript {
+  position: absolute;
+  inset: 42% 0 auto;
+  padding: 1rem;
+  text-align: center;
+}
+
+a { color: inherit; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@keyframes reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(8px); visibility: hidden; }
+  to { opacity: 1; transform: translateY(0); visibility: visible; }
+}
+
+#scene.paused #ending > *, #scene.paused #title { animation-play-state: paused; }
+
+@container (height < 255px) {
+  .blossom { display: none; }
+  #wish { margin: 7px 0 12px; line-height: 1.35; max-width: min(90vw, 30em); }
+}
+
+@container (height < 175px) {
+  #wish { font-size: 15px; margin: 3px 0 6px; max-width: min(90vw, 34em); }
+  #launch { height: 34px; font-size: 12px; }
+}
+
+@media (max-height: 500px) {
+  #title { display: none; }
+  #controls { top: 0; right: 0; }
+  #controls button { width: 36px; height: 36px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #title, #ending.visible :is(.blossom, #launch), #controls { animation: none; }
+  #greeting, #wish { opacity: 1; }
+}
